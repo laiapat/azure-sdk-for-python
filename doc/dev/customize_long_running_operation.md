@@ -24,7 +24,7 @@ returned by the status monitoring.
 
 ### Polling strategy - OperationResourcePolling, LocationPolling, StatusCheckPolling
 
-The `azure.core.polling` module provides three built-in strategies for polling -[OperationResourcePolling][operation_resource_polling],
+The `azure.core.polling.base_polling` module provides three built-in strategies for polling -[OperationResourcePolling][operation_resource_polling],
 [LocationPolling][location_polling], and [StatusCheckPolling][status_check_polling]. The type of polling needed will be
 determined automatically using the response structure, unless otherwise specified by the client library developer. If
 the LRO is determined not to fit either `OperationResourcePolling` or `LocationPolling`, `StatusCheckPolling` serves as
@@ -203,8 +203,9 @@ Next, we'll define the custom polling method:
 import functools
 import time
 import base64
+from types import SimpleNamespace
 from typing import Any, Tuple, Callable, MutableMapping
-from azure.core.pipeline import PipelineResponse
+from azure.core.pipeline import PipelineResponse, PipelineContext
 from azure.core.polling import PollingMethod
 from azure.core.polling.base_polling import BadResponse
 from azure.core.exceptions import ResourceNotFoundError
@@ -233,6 +234,9 @@ class CustomPollingMethod(PollingMethod):
         :param deserialization_callback: A callable to transform the final result before returning to the end user.
         """
 
+        # sets our strategy
+        self._operation = CustomPollingStrategy()
+
         # verify we have the information to poll
         if self._operation.can_poll(initial_response) is False:
             raise BadResponse("No file_id in response.")
@@ -246,9 +250,6 @@ class CustomPollingMethod(PollingMethod):
         self._deserialization_callback = deserialization_callback
         self._resource = None
         self._finished = False
-
-        # sets our strategy
-        self._operation = CustomPollingStrategy()
 
         # create the command which will be polled against as the status monitor
         self._command = functools.partial(self.client.get_upload_file, file_id=self.file_id, **self._kwargs)
@@ -382,8 +383,16 @@ class CustomPollingMethod(PollingMethod):
 
         # Extract the state from the "data" field
         state = token["data"]
-        # The file_id and other state can be extracted and used to resume polling
-        return client, state, deserialization_callback
+        # Rebuild the initial response, which initialize() uses to resume polling
+        content = base64.b64decode(state["response"]["content"])
+        http_response = SimpleNamespace(
+            status_code=state["response"]["status_code"],
+            headers=state["response"]["headers"],
+            content=content,
+            json=lambda: json.loads(content),
+        )
+        initial_response = PipelineResponse(None, http_response, PipelineContext(None))
+        return client, initial_response, deserialization_callback
 ```
 
 And now, to plug into the client code:
@@ -527,7 +536,7 @@ class ServiceOperations:
                 polling_method=polling_method,
                 client=self
             )
-        response = self._generated_client.create_upload(data, **kwargs)
+        response = self._generated_client.create_upload(data, cls=lambda response, x, y: response, **kwargs)
         return CustomLROPoller[JSON](
             client=self,
             initial_response=response,
@@ -542,15 +551,15 @@ the custom poller if a new public API has been added. The custom poller should a
 
 
 [rest_api_guidelines_lro]: https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md#long-running-operations--jobs
-[operation_resource_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L178
-[location_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L277
-[status_check_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L325
+[operation_resource_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L311
+[location_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L456
+[status_check_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L538
 [lro_poller]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.polling.html#azure.core.polling.LROPoller
-[lro_base_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L357
-[long_running_operation]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L121-L161
+[lro_base_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L896
+[long_running_operation]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/base_polling.py#L228-L295
 [polling_method]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.polling.html#azure.core.polling.PollingMethod
 [async_polling_method]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.polling.html#azure.core.polling.AsyncPollingMethod
 [async_lro_poller]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.polling.html#azure.core.polling.AsyncLROPoller
-[async_lro_base_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/async_base_polling.py#L40
+[async_lro_base_polling]: https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/azure/core/polling/async_base_polling.py#L58
 [no_polling]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.polling.html#azure.core.polling.NoPolling
 [async_no_polling]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.polling.html#azure.core.polling.AsyncNoPolling

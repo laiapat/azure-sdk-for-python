@@ -2,7 +2,6 @@
 
 -   [Overview](#overview)
 -   [Getting the tests to run](#running-the-tests)
-    -   [Setting up a test environment](#setting-up-a-test-environment)
     -   [Running the tests](#running-the-tests)
     -   [Getting Azure credentials](#getting-azure-credentials)
         -   [Get a token with Active Directory application and service principal](#get-a-token-with-active-directory-application-and-service-principal)
@@ -36,7 +35,7 @@ sdk/storage/azure-mgmt-storage> pytest
 You can provide directories or individual files as positional arguments to specify particular tests to run rather than running the entire test suite. For example:
 ```Shell
 sdk/storage/azure-mgmt-storage> pytest
-sdk/storage/azure-mgmt-storage> pytest tests/test_mgmt_storage.py
+sdk/storage/azure-mgmt-storage> pytest generated_tests/test_storage_management_operations.py
 ```
 
 If you have print statements in your tests for debugging you can add the `-s` flag to send those print statements to standard output:
@@ -77,8 +76,8 @@ from azure.identity import ClientSecretCredential
 
 credentials = ClientSecretCredential(
     client_id = os.environ['AZURE_CLIENT_ID'],
-    secret = os.environ['AZURE_CLIENT_SECRET'],
-    tenant = os.environ['AZURE_TENANT_ID']
+    client_secret = os.environ['AZURE_CLIENT_SECRET'],
+    tenant_id = os.environ['AZURE_TENANT_ID']
 )
 ```
 Or you can use `DefaultAzureCredential`, which we prefer.
@@ -94,54 +93,27 @@ credentials = DefaultAzureCredential()
 
 When you run tests in playback mode, they use a fake credentials file, located at [`eng/tools/azure-sdk-tools/devtools_testutils/mgmt_settings_fake.py`][mgmt_settings_fake], to simulate authenticating with Azure. In most scenarios you will not have to adjust this file, you will have to make edits to this file if your service uses values that are not already included in the `mgmt_settings_fake.py` file.
 
-In live mode, you need to use real credentials like those you obtained in the previous section. To enable the tests to use them, make a copy of the `mgmt_settings_fake.py` file in the same location, and rename it `mgmt_settings_real.py`.
-Then make the following changes:
+In live mode, the test framework reads real values from environment variables, which you can store in a `.env` file at the root of the SDK repo:
 
-* Change the value of the `SUBSCRIPTION_ID` constant to your subscription ID. (If you don't have it, you can find it in the "Overview" section of the "Subscriptions" blade in the [Azure portal][azure_portal].)
-* Change the `get_azure_core_credential()` function to construct and return a `ClientSecretCredential`:
-```python
-def get_azure_core_credential(**kwargs):
-    from azure.identity import ClientSecretCredential
-    import os
-    return ClientSecretCredential(
-        client_id = os.environ['AZURE_CLIENT_ID'],
-        client_secret = os.environ['AZURE_CLIENT_SECRET'],
-        tenant_id = os.environ['AZURE_TENANT_ID']
-    )
-```
-* Or you could use the `get_credential()` function to construct and return a `DefaultAzureCredential`:
-```
-def get_credential(**kwargs):
-    from azure.identity import DefaultAzureCredential
-    return DefaultAzureCredential()
-```
-These two methods are used by the authentication methods within `AzureTestCase` to provide the correct credential for your client class, you do not need to call these methods directly. Authenticating clients will be discussed further in the [examples](#writing-management-plane-test) section.
+* Set `AZURE_SUBSCRIPTION_ID` to your subscription ID. (If you don't have it, you can find it in the "Overview" section of the "Subscriptions" blade in the [Azure portal][azure_portal].)
+* For service principal authentication, set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, and `AZURE_CLIENT_SECRET`. For user-based authentication, see [Configure test variables](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/dev/tests.md#configure-test-variables).
 
-**Important: `mgmt_settings_real.py` should not be committed since it contains your actual credentials! To prevent this, it is included in `.gitignore`.**
+The test framework uses these to provide the correct credential for your client class. Authenticating clients will be discussed further in the [examples](#writing-management-plane-test) section.
+
+**Important: the `.env` file should not be committed since it contains your actual credentials!**
 
 ## Running tests in live mode
 
-To configure the tests to run in live mode, you have two options:
-* Set the environment variable `AZURE_TEST_RUN_LIVE` to "true" or "yes".
-* Create the `eng/tools/azure-sdk-tools/devtools_testutils/testsettings_local.cfg` file and copy and paste the following line:
-    ```
-    live-mode: true
-    ```
-(`testsettings_local.cfg` is listed in `.gitignore` and not present in the repo; if it's missing, the tests default to playback mode.)
+To configure the tests to run in live mode, set the environment variable `AZURE_TEST_RUN_LIVE` to "true" or "yes". If it is not set, the tests default to playback mode.
 
 Now you can run tests using the same method described in [Running the tests](#running-the-tests). You would be well-advised to specify a limited number of tests to run. Running every existing test in live mode will take a very long time and produce a great deal of changes to recording files in your Git repository. However, for changes in the client code, the recordings will need to be committed to the Git repository.
 
 ## Running tests in playback mode
-Now that the tests have been run against live resources and generated the HTTP recordings, you can run your tests in playback mode. There are two options for changing from live mode to playback mode:
-* Set the environment variable `AZURE_TEST_RUN_LIVE` to "false" or "no".
-* Change the `eng/tools/azure-sdk-tools/devtools_testutils/testsettings_local.cfg` file to:
-    ```
-    live-mode: false
-    ```
+Now that the tests have been run against live resources and generated the HTTP recordings, you can run your tests in playback mode. To change from live mode to playback mode, set the environment variable `AZURE_TEST_RUN_LIVE` to "false" or "no", or unset it.
 
 # Writing new tests
 
-Code in the [`azure-sdk-tools/devtools_testutils`][devtools_testutils] directory provides concrete implementations of the features provided in `scenario_tests` that are oriented around use in SDK testing and that you can use directly in your unit tests.
+Code in the [`azure-sdk-tools/devtools_testutils`][devtools_testutils] directory provides test base classes, preparers, and recording decorators that you can use directly in your unit tests.
 
 ## Test structure
 
@@ -159,7 +131,7 @@ After the migration of the test proxy, `conftests.py` needs to be configured und
 ### Example 1: Basic Azure service interaction and recording
 
 ```python
-from azure.mgmt.resource import ResourceManagementClient
+from azure.mgmt.resource.resources import ResourceManagementClient
 from devtools_testutils import AzureMgmtRecordedTestCase, recorded_by_proxy
 
 AZURE_LOCATION = 'eastus'
@@ -184,7 +156,7 @@ This simple test creates a resource group and checks that its name is assigned c
 Notes:
 1. This test inherits all necessary behavior for HTTP recording and playback described previously in this document from its `AzureMgmtRecordedTestCase` superclass. You don't need to do anything special to implement it.
 2. The `get_resource_name()` helper method of `AzureMgmtRecordedTestCase` creates a pseudorandom name based on the parameter and the names of the test file and method. This ensures that the name generated is the same for each run of the same test, ensuring reproducibility and preventing name collisions if the tests are run live and the same parameter is used from several different tests.
-3. The `create_mgmt_client()` helper method of `AzureMgmtRecordedTestCase` creates a client object using the credentials from `mgmt_settings_fake.py` or `mgmt_settings_real.py` as appropriate, with some checks to make sure it's created successfully and cause the unit test to fail if not. You should use it for any clients you create.
+3. The `create_mgmt_client()` helper method of `AzureMgmtRecordedTestCase` creates a client object using fake credentials in playback mode or your environment's credentials in live mode, with some checks to make sure it's created successfully and cause the unit test to fail if not. You should use it for any clients you create.
 4. While the test cleans up the resource group it creates, you will need to manually delete any resources you've created independent of the test framework. But if you need something like a resource group as a prerequisite for what you're actually trying to test, you should use a "preparer" as demonstrated in the following two examples. Preparers will create and clean up helper resources for you.
 
 
@@ -211,16 +183,20 @@ class TestMgmtSearch(AzureMgmtRecordedTestCase):
             account_name,
             {
                 'location': location,
-                'replica_count': 1,
-                'partition_count': 1,
-                'hosting_mode': 'Default',
+                'properties': {
+                    'replicaCount': 1,
+                    'partitionCount': 1,
+                    'hostingMode': 'Default'
+                },
                 'sku': {
                     'name': 'standard'
                 }
             }
         ).result()
 
-        availability = self.client.services.check_name_availability(account_name)
+        availability = self.client.services.check_name_availability(
+            {'name': account_name, 'type': 'searchServices'}
+        )
         assert not availability.is_name_available
         assert availability.reason == "AlreadyExists"
 
@@ -240,7 +216,7 @@ Preparers are [decorators][decorators] that "wrap" a test method, transparently 
 
 Notes:
 1. HTTP interactions undertaken by preparers to create and delete the prepared resource are not recorded or played back, as they're not part of what the test is testing.
-2. If the test is run in playback mode, the `resource_group` parameter will be a simple `FakeResource` object with a pseudorandom `name` attribute and a blank `id` attribute. If you need a more sophisticated fake object, see the next example.
+2. If the test is run in playback mode, the `resource_group` parameter will be a simple `FakeResource` object with a pseudorandom `name` attribute and a fake `id` attribute. If you need a more sophisticated fake object, see the next example.
 3. Why not use a preparer in Example 1, above?
 
     Preparers are only for *auxiliary* resources that aren't part of the main focus of the test. In example 1, we want to test the actual creation and naming of the resource group, so those operations are part of the test.
@@ -297,9 +273,8 @@ This test creates a batch account and confirms that its name is set correctly.
 Notes:
 
 1. Here, we want to test creation of a batch account, which requires a storage account. We want to use a preparer for this, but creation of a storage account itself needs a resource group. So we need both a `ResourceGroupPreparer` and a `StorageAccountPreparer`, in that order.
-2. Both preparers are customized. We pass a `parameter_name` keyword argument of `group` to `ResourceGroupPreparer`, and as a result the resource group is passed into the test method through the `group` parameter (rather than the default `resource_group`). Then, because `StorageAccountPreparer` needs a resource group, we need to let it know about the modified parameter name. We do so with the `resource_group_parameter_name` argument. Finally, we pass a `name_prefix` to `StorageAccountPreparer`. The names it generates by default include the fully qualified test name, and so tend to be longer than is allowed for storage accounts. You'll probably always need to use `name_prefix` with `StorageAccountPreparer`.
-3. We want to ensure that the group retrieved by `get_properties` has a `kind` of `BlobStorage`. We create a `FakeStorageAccount` object with that attribute and pass it to `StorageAccountPreparer`, and also pass the `kind` keyword argument to `StorageAccountPreparer` so that it will be passed through when a storage account is prepared for real.
-4. Similarly to how a resource group parameter is added by `ResourceGroupPreparer`, `StorageAccountPreparer` passes the model object for the created storage account as the `storage_account` parameter, and that parameter's name can be customized. `StorageAccountPreparer` also creates an account access key and passes it into the test method through a parameter whose name is formed by appending `_key` to the name of the parameter for the account itself.
+2. Both preparers are customized with a `location`. We also pass a `name_prefix` to `StorageAccountPreparer`. The names it generates by default include the fully qualified test name, and so tend to be longer than is allowed for storage accounts. You'll probably always need to use `name_prefix` with `StorageAccountPreparer`. If you rename the resource group parameter with `ResourceGroupPreparer(parameter_name=...)`, pass the same name to `StorageAccountPreparer(resource_group_parameter_name=...)`.
+3. Similarly to how a resource group parameter is added by `ResourceGroupPreparer`, `StorageAccountPreparer` passes the model object for the created storage account as the `storage_account` parameter, and that parameter's name can be customized. `StorageAccountPreparer` also creates an account access key and passes it into the test method through a parameter whose name is formed by appending `_key` to the name of the parameter for the account itself.
 
 ### Example 4: Different endpoint than public Azure (China, Dogfood, etc.)
 
@@ -327,16 +302,20 @@ class TestMgmtSearch(AzureMgmtRecordedTestCase):
             account_name,
             {
                 'location': location,
-                'replica_count': 1,
-                'partition_count': 1,
-                'hosting_mode': 'Default',
+                'properties': {
+                    'replicaCount': 1,
+                    'partitionCount': 1,
+                    'hostingMode': 'Default'
+                },
                 'sku': {
                     'name': 'standard'
                 }
             }
         ).result()
 
-        availability = self.client.services.check_name_availability(account_name)
+        availability = self.client.services.check_name_availability(
+            {'name': account_name, 'type': 'searchServices'}
+        )
         assert not availability.is_name_available
         assert availability.reason == "AlreadyExists"
         assert service.name == account_name

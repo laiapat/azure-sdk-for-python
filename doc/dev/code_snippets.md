@@ -27,7 +27,7 @@ https://github.com/Azure/azure-sdk-for-python/blob/main/sdk/core/azure-core/samp
 
 ## Refer samples
 
-Instead of copying the code snippet into README which is hard to maintain and validate, we add reference to the sample snippet in README. We use the annotation `\<!-- SNIPPET:file_name.snippet_name-->` to refer the code snippet in README file.
+Instead of copying the code snippet into README which is hard to maintain and validate, we add reference to the sample snippet in README. We use the annotation `<!-- SNIPPET:file_name.snippet_name-->` to refer the code snippet in README file.
 
 If you have a file in `samples/test_example_async.py` with a snippet named `asyncio`, you can reference it in your README like:
 

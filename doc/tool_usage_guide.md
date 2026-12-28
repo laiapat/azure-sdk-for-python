@@ -60,7 +60,7 @@ To utilize this feature, add `--isolate` to any `azpysdk` invocation:
 
 ```bash
 /> azpysdk import_all azure-storage-blob --isolate
-# will install and run within a venv in `sdk/storage/azure-storage-blob/.venv_import_all/
+# will install and run within a venv in `<repo root>/.venv/azure-storage-blob/.venv_import_all/`
 ```
 
 ## Prerequisite

@@ -74,13 +74,13 @@ class TestTablesUnit(TableTestCase):
     ...
     def test_valid_url(self):
         account = "fake_tables_account"
-        credential = "fake_tables_account_key_0123456789"
+        credential = AzureNamedKeyCredential(account, "fake_tables_account_key_0123456789")
 
-        url = self.account_url(account, "tables")
-        client = TableClient(account_url=url, credential=credential)
+        url = self.account_url(account, "table")
+        client = TableClient(endpoint=url, table_name="mytable", credential=credential)
 
         assert client is not None
-        assert client.account_url == f"https://{account}.tables.core.windows.net/"
+        assert client.url == f"https://{account}.table.core.windows.net"
 ```
 
 ## Pre-test setup

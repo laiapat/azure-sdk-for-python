@@ -70,13 +70,13 @@ After PR creation, use the **azure-rest-api-specs agent** with your PR link to c
 
 **With local TypeSpec project:**
 ```
-"Generate SDK from my local TypeSpec project at sdk/cognitiveservices/azure-ai-projects"
+"Generate SDK from my local TypeSpec project at sdk/ai/azure-ai-projects"
 "I have a tspconfig.yaml at [path], generate the Python SDK"
 ```
 
 **With remote TypeSpec:**
 ```
-"Generate SDK from TypeSpec at https://github.com/Azure/azure-rest-api-specs/blob/main/specification/ai/Azure.AI.Projects/tspconfig.yaml"
+"Generate SDK from TypeSpec at https://github.com/Azure/azure-rest-api-specs/blob/main/specification/contosowidgetmanager/Contoso.WidgetManager/tspconfig.yaml"
 ```
 
 ### Validation and Fixes
@@ -113,6 +113,6 @@ After PR creation, use the **azure-rest-api-specs agent** with your PR link to c
 **Check library health:**
 ```
 "What is the health status of azure-ai-projects?"
-"Check if azure-cognitiveservices-textanalytics is ready for release"
+"Check if azure-ai-textanalytics is ready for release"
 "Show me the CI status for my library"
 ```

@@ -281,7 +281,7 @@ from azure.schemaregistry import SchemaRegistryClient
 SchemaRegistryPreparer = functools.partial(
     EnvironmentVariableLoader,
     'schemaregistry',
-    schemaregistry_endpoint="https://fake_resource.servicebus.windows.net",
+    schemaregistry_fully_qualified_namespace="fake_resource.servicebus.windows.net",
     schemaregistry_group="fakegroup",
 )
 
@@ -289,9 +289,11 @@ SchemaRegistryPreparer = functools.partial(
 class TestSchemaRegistry(AzureRecordedTestCase):
 
     # Start with any helper functions you might need, for example a client creation method:
-    def create_schemareg_client(self, endpoint):
+    def create_schemareg_client(self, fully_qualified_namespace):
         credential = self.get_credential(SchemaRegistryClient)
-        client = self.create_client_from_credential(SchemaRegistryClient, credential=credential, endpoint=endpoint)
+        client = self.create_client_from_credential(
+            SchemaRegistryClient, credential=credential, fully_qualified_namespace=fully_qualified_namespace
+        )
         return client
 
     ...
@@ -299,8 +301,8 @@ class TestSchemaRegistry(AzureRecordedTestCase):
     # Write your test cases, each starting with "test_":
     @SchemaRegistryPreparer()
     @recorded_by_proxy
-    def test_client_creation(self, schemaregistry_endpoint):
-        client = self.create_schemareg_client(schemaregistry_endpoint)
+    def test_client_creation(self, schemaregistry_fully_qualified_namespace):
+        client = self.create_schemareg_client(schemaregistry_fully_qualified_namespace)
         assert client is not None
 
 ```
@@ -396,7 +398,7 @@ For example, to view the location of `azure-keyvault-keys`'s recordings, from a 
 of the repo, run the following command:
 
 ```
-python scripts/manage_recordings.py locate -p sdk/keyvault/azure-keyvault-keys
+python scripts/manage_recordings.py locate -p sdk/keyvault/azure-keyvault-keys/assets.json
 ```
 
 The output will include an absolute path to the recordings directory; in this case:
@@ -454,6 +456,7 @@ the `target` in the general string sanitizer. To replace all instances of the st
 recordings, you could add something like the following in the package's `conftest.py` file:
 
 ```python
+import pytest
 from devtools_testutils import add_general_string_sanitizer, test_proxy
 
 # autouse=True will trigger this fixture on each pytest run, even if it's not explicitly used by a test method
@@ -491,6 +494,7 @@ In the past, it was recommended that the tests using Shared Access Signature (SA
 Since, in some cases, the default sanitizers might be considered too aggressive and breaks tests during playback, you can opt out of certain sanitizers using the `remove_batch_sanitizers` function in your respective `conftest.py` files. For example:
 
 ```python
+import pytest
 from devtools_testutils import remove_batch_sanitizers, test_proxy
 
 
@@ -520,53 +524,54 @@ the table name and properties of the entity; below is an example of how these co
 
 ```python
 import pytest
-from azure.data.tables import TableServiceClient, EntityProperty, EdmType
+from azure.core.credentials import AzureNamedKeyCredential
+from azure.data.tables import TableClient
 
 class TestTablesUnitTest(object):
 
-    def test_invalid_table_name(self):
-        account_name = 'fake_account_name'
-        account_key = 'fake_account_key1234567890'
-        tsc = TableServiceClient(
-            account_url='https://{}.table.core.windows.net/'.format(account_name),
-            credential=account_key
+    def test_empty_table_name(self):
+        credential = AzureNamedKeyCredential('fakeaccount', 'fake_account_key1234567890')
+
+        with pytest.raises(ValueError):
+            TableClient(
+                endpoint='https://fakeaccount.table.core.windows.net/',
+                table_name='',
+                credential=credential
+            )
+
+    def test_entity_int_too_large(self):
+        credential = AzureNamedKeyCredential('fakeaccount', 'fake_account_key1234567890')
+        client = TableClient(
+            endpoint='https://fakeaccount.table.core.windows.net/',
+            table_name='mytable',
+            credential=credential
         )
 
-        invalid_table_name = "bad_table_name" # table name cannot have an '_' character
-
-        with pytest.raises(ValueError):
-            tsc.create_table(invalid_table_name)
-
-    def test_entity_properties(self):
-        ep = EntityProperty('abc', EdmType.STRING)
-        ep = EntityProperty(b'abc', EdmType.BINARY)
-        ep = EntityProperty(1.2345, EdmType.DOUBLE)
-
-        with pytest.raises(ValueError):
-            ep = EntityProperty(2 ** 75, EdmType.Int64) # Tables can only handle integers up to 2 ^ 63
+        # The entity is rejected while being encoded, before any request is sent
+        with pytest.raises(TypeError):
+            client.create_entity({'PartitionKey': 'pk', 'RowKey': 'rk', 'value': 2 ** 75})
 ```
 
 Async tests need to be marked with a `@pytest.mark.asyncio` to be properly handled. For example:
 
 ```python
 import pytest
-from azure.data.tables.aio import TableServiceClient
+from azure.core.credentials import AzureNamedKeyCredential
+from azure.data.tables.aio import TableClient
 
 class TestTablesUnitTest(object):
 
     @pytest.mark.asyncio
-    async def test_invalid_table_name(self):
-        account_name = 'fake_account_name'
-        account_key = 'fake_account_key1234567890'
-        tsc = TableServiceClient(
-            account_url='https://{}.table.core.windows.net/'.format(account_name),
-            credential=account_key
+    async def test_entity_int_too_large(self):
+        credential = AzureNamedKeyCredential('fakeaccount', 'fake_account_key1234567890')
+        client = TableClient(
+            endpoint='https://fakeaccount.table.core.windows.net/',
+            table_name='mytable',
+            credential=credential
         )
 
-        invalid_table_name = "bad_table_name" # table name cannot have an '_' character
-
-        with pytest.raises(ValueError):
-            await tsc.create_table(invalid_table_name)
+        with pytest.raises(TypeError):
+            await client.create_entity({'PartitionKey': 'pk', 'RowKey': 'rk', 'value': 2 ** 75})
 ```
 
 ## Further reading

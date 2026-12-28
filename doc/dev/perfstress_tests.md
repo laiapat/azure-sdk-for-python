@@ -178,7 +178,7 @@ The framework has a series of common command line options built in:
   together with `--parallel` to distribute the number of concurrent tests first between available processes, then between threads within each
   process. For example if `--parallel=16 --processes=4`, 4 processes will be started, each running 4 concurrent threaded test instances.
   Best effort will be made to distribute evenly, for example if `--parallel=10 --processes=4`, 4 processes will be start, two of which run 3 threads, and two that run 2 threads. It's therefore recommended that the value of `parallel` be less than, or a multiple of, the value of `processes`.
-- `-w --warm-up=5` Number of seconds to spend warming up the connection before measuring begins. Default is 5.
+- `-w --warmup=5` Number of seconds to spend warming up the connection before measuring begins. Default is 5.
 - `--sync` Whether to run the tests in sync or async. Default is False (async).
 - `--no-cleanup` Whether to keep newly created resources after test run. Default is False (resources will be deleted).
 - `--insecure` Whether to run without SSL validation. Default is False.
@@ -207,6 +207,8 @@ This `perfstress_tests` directory is a module, and so must contain an `__init__.
 To add a test, import and inherit from one of the provided baseclasses and populate the functions as needed.
 The name of the class will be the name of the perf test, and is what will be passed into the command line to execute that test.
 ```python
+import asyncio
+
 from devtools_testutils.perfstress_tests import PerfStressTest
 
 from azure.storage.blob import BlobServiceClient as SyncBlobServiceClient
@@ -231,10 +233,10 @@ class ListContainersTest(PerfStressTest):
         Use this for any setup that can be reused multiple times by all test instances.
         """
         await super().global_setup()
-        containers = [self.async_service_client.create_container(str(i)) for i in self.args.num_containers]
-        await asyncio.wait(containers)
+        containers = [self.async_service_client.create_container(str(i)) for i in range(self.args.num_containers)]
+        await asyncio.gather(*containers)
 
-     async def global_cleanup(self):
+    async def global_cleanup(self):
         """The global cleanup is run only once.
 
         Use this to cleanup any resources created in setup.
@@ -258,7 +260,7 @@ class ListContainersTest(PerfStressTest):
         Avoid putting any ancillary logic (e.g. generating UUIDs), and put this in the setup/init instead
         so that we're only measuring the client API call.
         """
-        for _ in self.client.list_containers():
+        for _ in self.service_client.list_containers():
             pass
 
     async def run_async(self):
@@ -268,7 +270,7 @@ class ListContainersTest(PerfStressTest):
         Avoid putting any ancillary logic (e.g. generating UUIDs), and put this in the setup/init instead
         so that we're only measuring the client API call.
         """
-        async for _ in self.async_client.list_containers():
+        async for _ in self.async_service_client.list_containers():
             pass
 
     @staticmethod
@@ -306,7 +308,7 @@ class _StorageStreamTestBase(PerfStressTest):
         # Any common setup used by all the streaming tests
         await self.async_service_client.create_container(self.container_name)
 
-     async def global_cleanup(self):
+    async def global_cleanup(self):
         # Any common cleanup used by all the streaming tests
         await self.async_service_client.delete_container(self.container_name)
         await super().global_cleanup()
@@ -317,7 +319,7 @@ class _StorageStreamTestBase(PerfStressTest):
 
     @staticmethod
     def add_arguments(parser):
-        super(ListContainersTest, ListContainersTest).add_arguments(parser)
+        super(_StorageStreamTestBase, _StorageStreamTestBase).add_arguments(parser)
 
         # Add any common arguments for the streaming test cases
         parser.add_argument('--max-concurrency', nargs='?', type=int, help='Number of concurrent threads to upload/download the data. Defaults to 1.', default=1)
@@ -486,7 +488,7 @@ If your tests are not being discovered, run the `perfstressdebug` command instea
 The system tests are used to test the performance of the Python HTTP layers exclusive of the Azure SDK in order to set a performance benchmark.
 In order to run these, you will need a Python environment with `systemperf` flavour of `devtools_testutils` installed. Installing to a fresh Python environment is recommended.
 ```cmd
-(env) ~/> pip install -e azure-sdk-for-python/tools/devtools_testutils[systemperf]
+(env) ~/> pip install -e azure-sdk-for-python/eng/tools/azure-sdk-tools[systemperf]
 ```
 Once these dependencies are installed, the `systemperf` command can be run directly to list the available tests:
 ```cmd

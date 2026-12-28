@@ -4,6 +4,8 @@ This article describes the automatic changelog system used to generated entries 
 
 ## Overview
 
+> Note: the SDK automation (`change_log_generate` in `packaging_tools/package_utils.py`) first tries the generator based on the breaking change checker, and falls back to the tool described here if that fails.
+
 In order to compute this ChangeLog, we do the following steps:
 - Build a JSON representation of a package. We describe the more precisely possible every methods, parameters, classes, etc. in a JSON format. We do this step for both the current candidate package and the last one released
 - We compute a JSON diff between these two outputs

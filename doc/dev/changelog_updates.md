@@ -13,10 +13,10 @@ The repository configuration lives in [`.chronus/config.yaml`](https://github.co
 Chronus is distributed as an npm package. To use it, you need [Node.js](https://nodejs.org/) installed (LTS version recommended). You can then run Chronus without a global install using `npx`:
 
 ```bash
-npx chronus <command>
+npx @chronus/chronus <command>
 ```
 
-Alternatively, install it globally:
+Alternatively, install it globally, after which the shorter `npx chronus <command>` form used below works:
 
 ```bash
 npm install -g @chronus/chronus
@@ -55,17 +55,17 @@ The following change kinds are defined for this repository:
 
 ### Specifying a Package Directly
 
-You can skip the interactive prompt by passing the package path(s) directly:
+You can skip the package selection prompt by passing the package name(s) directly:
 
 ```bash
-npx chronus add sdk/storage/azure-storage-blob
+npx chronus add azure-storage-blob
 ```
 
 ### Example Workflow
 
 ```bash
 # After making changes to azure-storage-blob, add a change description
-npx chronus add sdk/storage/azure-storage-blob
+npx chronus add azure-storage-blob
 
 # Chronus will prompt you:
 # ? What kind of change is this? › fix
@@ -78,7 +78,7 @@ This creates a file like `.chronus/changes/azure-storage-blob-abc123.md` contain
 ---
 changeKind: fix
 packages:
-  - sdk/storage/azure-storage-blob
+  - azure-storage-blob
 ---
 
 Fixed an issue where upload would fail on large files
@@ -95,7 +95,7 @@ npx chronus verify
 ```
 
 
-If your changes don't need a changelog entry (e.g., pure documentation or test-only changes unrelated to package behavior), you can add an `internal` change kind entry to satisfy the requirement without bumping the version.
+Documentation, test, and sample files are excluded by the `changedFiles` patterns in `.chronus/config.yaml`, so changes limited to them don't need an entry. For other changes that aren't user-facing, you can add an `internal` change kind entry to satisfy the requirement without bumping the version.
 
 ## Viewing the Current Status
 
