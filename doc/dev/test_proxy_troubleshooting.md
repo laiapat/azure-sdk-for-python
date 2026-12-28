@@ -235,11 +235,12 @@ sanitization or add another sanitizer to align with the sanitized value.
 
 #### Opt out
 
-You can opt out of sanitization for the fields that are used for your requests by calling the `remove_batch_sanitizer`
+You can opt out of sanitization for the fields that are used for your requests by calling the `remove_batch_sanitizers`
 method from `devtools_testutils` with the [sanitizer IDs][test_proxy_sanitizers] to exclude. Generally, this is done in
 the `conftest.py` file, in the one of the session-scoped fixtures. Example:
 
 ```python
+import pytest
 from devtools_testutils import remove_batch_sanitizers, test_proxy
 
 
@@ -354,8 +355,10 @@ of `test setup failure`.
 
 ### CI pipelines
 
-To enable using the test proxy in CI, you need to set the parameter `TestProxy: true` in the `ci.yml` file in the
-service-level folder. For example, in [sdk/eventgrid/ci.yml][pipelines_ci]:
+The test proxy is enabled in CI by default: the `TestProxy` parameter of
+`eng/pipelines/templates/stages/archetype-sdk-client.yml` defaults to `true`. Make sure that the `ci.yml` file in the
+service-level folder doesn't set it to `false`. Some files still set it explicitly, as in
+[sdk/eventgrid/ci.yml][pipelines_ci]:
 
 ```diff
 extends:

@@ -54,7 +54,7 @@ This script -- [`generate-assets-json.ps1`][generate_assets_json] -- should be r
 - The targeted library is already migrated to use the test proxy.
 - The test proxy is available locally, with an executable inside a `.proxy` folder at the root of your Python repo.
   - If the tool isn't present, it'll be automatically set up by running the library's tests in playback mode.
-- Git version > 2.30.0 is to on the machine and in the path. Git is used by the script and test proxy.
+- Git version > 2.30.0 is installed on the machine and in the path. Git is used by the script and test proxy.
 - [PowerShell Core][powershell] >= 7.0 is installed.
 - Global [git config settings][git_setup] are configured for `user.name` and `user.email`.
   - These settings can be overridden with environment variables `GIT_COMMIT_OWNER` and `GIT_COMMIT_EMAIL`, respectively.

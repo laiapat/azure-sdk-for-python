@@ -36,7 +36,7 @@ If you don't want to use `azpysdk`, you can also install and run pylint on its o
         .../azure-sdk-for-python>SET PYLINTRC="./pylintrc"
         .../azure-sdk-for-python>pylint ./sdk/eventgrid/azure-eventgrid
 
-    Note that you may see different errors if running a different version of [pylint](https://github.com/Azure/azure-sdk-for-python/blob/main/eng/tools/azure-sdk-tools/azpysdk/pylint.py#L17) or [azure-pylint-guidelines-checker](https://github.com/Azure/azure-sdk-for-python/blob/main/eng/tools/azure-sdk-tools/azpysdk/pylint.py#L61) than the one in CI.
+    Note that you may see different errors if running a different version of [pylint](https://github.com/Azure/azure-sdk-for-python/blob/main/eng/tools/azure-sdk-tools/azpysdk/pylint.py#L17) or [azure-pylint-guidelines-checker](https://github.com/Azure/azure-sdk-for-python/blob/main/eng/tools/azure-sdk-tools/azpysdk/pylint.py#L18) than the one in CI.
 
 # Ignoring Pylint Checkers
 
@@ -55,7 +55,7 @@ In addition to being a part of the CI, the custom pylint checkers are also integ
 
 ## Next Pylint
 
-There is now a new step on the CI pipeline called `Run Pylint Next`. This is merely a duplicate of the `Run Pylint` step with the exception that `Run Pylint Next` uses the latest version of pylint and the latest version of the custom pylint checkers.
+There is now a new step on the CI pipeline called `Run Pylint Next`. This is merely a duplicate of the `Run Pylint` step with the exception that `Run Pylint Next` uses newer pinned versions of pylint and the custom pylint checkers (`NEXT_PYLINT_VERSION` and `NEXT_PYLINT_GUIDELINES_CHECKER_VERSION` in [pylint.py](https://github.com/Azure/azure-sdk-for-python/blob/main/eng/tools/azure-sdk-tools/azpysdk/pylint.py)) with `eng/pylintrc`, and also lints the package's `tests` and `samples`.
 
 This next-pylint check can also be run locally:
 

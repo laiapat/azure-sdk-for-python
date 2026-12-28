@@ -1,6 +1,8 @@
 # Swagger configuration
 
-All management SDK comes from a Swagger, processed by [autorest](https://github.com/Azure/autorest.python). This page explains how to use autorest to generated Python code.
+> **Deprecated:** New management SDKs are generated from [TypeSpec](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/dev/mgmt/generation.md#generating-from-typespec). This page only applies to maintaining legacy Swagger-based packages.
+
+Legacy management SDKs come from a Swagger, processed by [autorest](https://github.com/Azure/autorest.python). This page explains how to use autorest to generated Python code.
 
 ## Overview
 

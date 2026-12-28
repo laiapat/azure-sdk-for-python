@@ -157,7 +157,7 @@ class OperationGroup(OperationGroupGenerated):
     def operation(self, *args, **kwargs):
         """Base operation for the two overloads"""
         if not args:
-            args.append({"foo": kwargs.pop("foo"), "bar": kwargs.pop("bar")})
+            args = ({"foo": kwargs.pop("foo"), "bar": kwargs.pop("bar")},)
         return super().operation(*args, **kwargs)
 
 __all__ = ["OperationGroup"]
@@ -175,7 +175,7 @@ azure-sdk
 │
 └───azure
     └───sdk
-        │   _service_client.py # where the generated service client is
+        │   _client.py # where the generated service client is
         |   _patch.py # where we customize the client code
         └───operations
         └───models
@@ -188,7 +188,7 @@ from azure.core.pipeline import PipelineRequest
 from azure.core.pipeline.policies import SansIOHTTPPolicy
 from azure.core.credentials import TokenCredential
 
-from ._service_client import ServiceClient as ServiceClientGenerated
+from ._client import ServiceClient as ServiceClientGenerated
 
 class MyCredential:
 
@@ -238,7 +238,7 @@ azure-sdk
 │
 └───azure
     └───sdk
-        │   _service_client.py # where the generated service client is
+        │   _client.py # where the generated service client is
         |   _patch.py # where we customize the client code
         └───operations
         └───models
@@ -247,7 +247,7 @@ azure-sdk
 ```python
 from typing import Any
 from azure.core.credentials import AzureKeyCredential
-from ._service_client import ServiceClient as ServiceClientGenerated
+from ._client import ServiceClient as ServiceClientGenerated
 
 class ServiceClient(ServiceClientGenerated):
 

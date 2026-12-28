@@ -14,7 +14,7 @@ IMPORTANT NOTE: All the commands prefixed by `python` in this page assumes you h
     - Install Python 3 Pip with `sudo apt install python3-pip`
     - If needed, install Python 3.{?}-venv with `sudo apt install python3.{?}-venv`
 
-- [Node.js 20.x LTS](https://nodejs.org/en/download/) or newer is required
+- [Node.js 22.13.0](https://nodejs.org/en/download/) or newer is required
 
 #### Preparing Your Repos
 
@@ -42,9 +42,9 @@ Replace `SERVICE_DIRECTORY_NAME` and `NAMESPACE` with the actual values for your
 
 #### Installing Necessary Dependencies
 
-1. Install `typespec-client-generator-cli` globally:
+1. Install the repo-pinned `tsp-client` (used by the generation command below) from the SDK repo root:
 ```
-npm install -g @azure-tools/typespec-client-generator-cli
+npm ci --prefix eng/common/tsp-client
 ```
 
 2. Create a Python virtual environment and activate it:
@@ -56,8 +56,7 @@ PS C:\dev\azure-sdk-for-python> .\.venv\Scripts\Activate.ps1  # Windows
 
 3. Install Python dependencies:
 ```
-(.venv) PS C:\dev\azure-sdk-for-python> python .\scripts\dev_setup.py -p azure-core
-(.venv) PS C:\dev\azure-sdk-for-python> pip install setuptools
+(.venv) PS C:\dev\azure-sdk-for-python> python -m pip install "eng/tools/azure-sdk-tools[ghtools]"
 ```
 
 ### Generate the SDK
@@ -147,7 +146,7 @@ Autorest doesn't write the version number in the generated code, but a few indic
 A basic autorest command line will looks like this:
 
 ```shell
-autorest readme.md --python --use="@microsoft.azure/autorest.python@~4.0.71" --python-mode=update --python-sdks-folder=<root of sdk clone>/sdks/ --no-async
+autorest readme.md --python --use="@microsoft.azure/autorest.python@~4.0.71" --python-mode=update --python-sdks-folder=<root of sdk clone>/sdk/ --no-async
 ```
 
 Which means "Generate the Python code for the Swagger mentioned in this readme, using autorest for Python v4.0.71 or above (but not v5), do not generate async files, and assume the package was already generated and it's an update"

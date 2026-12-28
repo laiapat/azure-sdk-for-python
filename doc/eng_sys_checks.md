@@ -75,7 +75,7 @@ All build definitions allow choice at queue time as to which checks actually run
 3. Before clicking `run` against `main` or your target commit, click `Variables` and add a variable of name `ChecksOverride`. The value should be a comma separated list of checks that you want to run in the test phase.
 4. Once it's set, run the build!
 
-The screenshot above narrows the default PR build set (`whl`, `sdist`, `mindependency`) to a specific subset.
+The screenshot below shows a queue-time override that narrows the set of checks to a specific subset. The default PR build set is `whl` and `sdist`.
 
 ![res/queue_time_variable.png](res/queue_time_variable.png)
 
@@ -87,13 +87,12 @@ Setting any of the following variables to `true` at queue time suppresses the co
 
 | Variable | Effect |
 |---|---|
-| `Skip.CreateApiReview` | Suppress APIView stub creation in the `build` job. |
+| `Skip.CreateApiReview` | Suppress APIView revision creation in the `analyze` job. |
 | `Skip.Analyze` | Skip the `analyze` job entirely. |
 | `Skip.Test` | Skip all `test` jobs. |
-| `Skip.TestConda` | Skip the Conda `test` job. |
 | `Skip.ApiStubGen` | Omit API stub generation in the `build` job. |
-| `Skip.VerifySdist` | Omit `twine check` of source distributions in the `build` job. |
-| `Skip.VerifyWhl` | Omit `twine check` of wheels in the `build` job. |
+| `Skip.VerifySdist` | Omit the `verifysdist` check in the `analyze` job. |
+| `Skip.VerifyWhl` | Omit the `verifywhl` check in the `analyze` job. |
 | `Skip.Bandit` | Omit `bandit` in the `analyze` job. |
 | `Skip.Pylint` | Omit `pylint` in the `analyze` job. |
 | `Skip.VerifyTypes` | Omit `verifytypes` in the `analyze` job. |
@@ -101,8 +100,8 @@ Setting any of the following variables to `true` at queue time suppresses the co
 | `Skip.BreakingChanges` | Skip the breaking-change detection step. |
 | `Skip.MyPy` | Omit `mypy` in the `analyze` job. |
 | `Skip.AnalyzeDependencies` | Omit the dependency analysis step in the `analyze` job. |
-| `Skip.VerifyDependencies` | Omit the PyPI pre-release dependency check in the `build` job. |
-| `Skip.KeywordCheck` | Omit keyword validation in the `build` job. |
+| `Skip.VerifyDependencies` | Omit the check that dependencies are present on PyPI in the release stage. |
+| `Skip.KeywordCheck` | Omit keyword validation in the `analyze` job. |
 | `Skip.Black` | Omit `black` formatting check in the `analyze` job. |
 | `Skip.SpellCheck` | Omit CSpell spell-checking in the `analyze` job. |
 
@@ -115,7 +114,7 @@ We default to **enabling** most of our checks like `pylint`, `mypy`, etc. Due to
 Here's an example:
 
 ```toml
-# from sdk/core/azure-common/pyproject.toml, which is a legacy package
+# from sdk/core/azure-common/pyproject.toml, which is an inactive package
 # as a result, all of these checks are disabled
 [tool.azure-sdk-build]
 type_check_samples = false
@@ -167,7 +166,7 @@ After it is implemented, the `relative_cov` key will enable the prevention of **
 
 <a name="analyze-python-version"></a>
 
-By default, the analyze checks (mypy, pylint, pyright, etc.) run against an agreed minimum Python version (currently 3.10). A package can request a different Python version for its analyze checks by setting `analyze_python_version` in its `pyproject.toml`:
+By default, the analyze checks (mypy, pylint, pyright, etc.) run on the pipeline's Python interpreter (`PythonVersion`, currently 3.11), while MyPy and Pyright type-check against Python 3.10. A package can request a different Python version for its analyze checks by setting `analyze_python_version` in its `pyproject.toml`:
 
 ```toml
 [tool.azure-sdk-build]
@@ -192,7 +191,7 @@ A handful of environment variables influence how `azpysdk` behaves both in CI an
 
 Packages with classifier `Development Status :: 7 - Inactive`, are **not** built by default and as such normal `checks` like `mypy` and `pylint` are also not run against them. Older "core" packages like `azure-common` and `azure-servicemanagement-legacy` are present, but excluded from the build due to this restriction.
 
-Additionally, packages with the pyproject.toml option `ci_enabled = false` will **skip** normal checks and tests. This is used for packages that are not yet compliant with certain CI checks. If `ci_enabled = false` is present in the package's pyproject.toml, it will be blocked from releasing until it is removed and all required CI checks pass.
+Additionally, packages with the pyproject.toml option `ci_enabled = false` will **skip** normal checks and tests in internal builds (public PR builds and weekly analyze builds ignore this option). This is used for packages that are not yet compliant with certain CI checks. If `ci_enabled = false` is present in the package's pyproject.toml, it will be blocked from releasing until it is removed and all required CI checks pass.
 
 To temporarily **override** this restriction, a dev need only set the queue time variable: `ENABLE_PACKAGE_NAME`. The `-` in package names should be replaced by an `_`, as that is how the environment variable will be set on the actual CI machine anyway.
 
@@ -228,9 +227,9 @@ There are three distinct build modes, each with different behavior:
 
 **PR Validation** — triggered by pull requests against the public project. Runs static analysis on all changed packages and a reduced install-and-test set (`PR_BUILD_SET`). Packages use their current in-repo versions.
 
-**Nightly CI** — triggered on a schedule against the internal project (`Build.Reason == Schedule`). The `SetDevVersion` variable is set to `true`, which stamps all package versions with a dev/alpha suffix and publishes them to the internal dev feed. Runs the full install-and-test set plus additional scheduled-only checks (`devtest`, `regression`).
+**Nightly CI** — triggered on a schedule against the internal project (`Build.Reason == Schedule`). The `SetDevVersion` variable is set to `true`, which stamps all package versions with a dev/alpha suffix and publishes them to the internal dev feed. Runs the full install-and-test set plus the scheduled-only `regression` job.
 
-**Release** — manually queued against the internal project. `SetDevVersion` is `false`/unset, so packages use release versions and no dev feed publish occurs. Runs the same full install-and-test set as nightly CI, but skips the dev-only checks (`devtest`, `regression`).
+**Release** — manually queued against the internal project. `SetDevVersion` is `false`/unset, so packages use release versions and no dev feed publish occurs. Runs the same full install-and-test set as nightly CI, but skips the scheduled-only `regression` job.
 
 In all three modes, pip (and uv) are authenticated against the Azure Artifacts dev feed via `auth-dev-feed.yml`, which configures `PIP_INDEX_URL` and `UV_DEFAULT_INDEX` to the feed with PyPI as an upstream source. All package installs go through this feed regardless of build mode.
 
@@ -240,14 +239,16 @@ The canonical definition of which install-and-test checks run in each mode lives
 |---|---|---|---|
 | `whl` | ✓ | ✓ | ✓ |
 | `sdist` | ✓ | ✓ | ✓ |
-| `mindependency` | ✓ | ✓ | ✓ |
+| `mindependency` | — | — | — |
 | `import_all` | — | ✓ | ✓ |
 | `whl_no_aio` | — | ✓ | ✓ |
 | `latestdependency` | — | ✓ | ✓ |
-| `devtest` | — | ✓ | — |
+| `devtest` | — | — | — |
 | `regression` | — | ✓ | — |
 
-Static analysis checks always run against **Python 3.10** (configured via `PythonVersion` in `eng/pipelines/templates/variables/globals.yml`).
+`mindependency` is temporarily disabled in CI (see [#48346](https://github.com/Azure/azure-sdk-for-python/issues/48346)), and `devtest` is not part of the default check sets.
+
+Static analysis checks run on **Python 3.11** by default (configured via `PythonVersion` in `eng/pipelines/templates/variables/globals.yml`).
 
 The install-and-test checks run across the Python version and platform matrix defined in [`platform-matrix.json`](https://github.com/Azure/azure-sdk-for-python/blob/main/eng/pipelines/templates/stages/platform-matrix.json).
 
@@ -295,7 +296,7 @@ azpysdk verifytypes .
 
 <a name="pylint"></a>
 
-[`Pylint`](https://pypi.org/project/pylint/) enforces the Azure SDK [custom lint rules](https://github.com/Azure/azure-sdk-tools/tree/main/tools/pylint-extensions/azure-pylint-guidelines-checker) on top of standard Python style guidelines. In CI it runs using the Python version configured for analyze checks (3.10 by default, or the value of `analyze_python_version` if set), so that version must be available locally to reproduce the check.
+[`Pylint`](https://pypi.org/project/pylint/) enforces the Azure SDK [custom lint rules](https://github.com/Azure/azure-sdk-tools/tree/main/tools/pylint-extensions/azure-pylint-guidelines-checker) on top of standard Python style guidelines. In CI it runs using the Python version configured for analyze checks (3.11 by default, or the value of `analyze_python_version` if set), so that version must be available locally to reproduce the check.
 
 To run locally:
 
@@ -460,6 +461,8 @@ azpysdk sdist .
 
 For each Azure SDK dependency declared in `pyproject.toml` (or `setup.py` for legacy packages; dev-only requirements are excluded), this check resolves the **oldest** published version available on PyPI that satisfies the requirement range, installs it in place of the in-repo dev version, and then runs the full test suite. This confirms that the package works across the full declared version range — not just against the latest release.
 
+> **Note:** This check is temporarily disabled in CI (see [#48346](https://github.com/Azure/azure-sdk-for-python/issues/48346)).
+
 To run locally:
 
 ```bash
@@ -508,13 +511,13 @@ azpysdk latestdependency .
 
 ### Nightly Scheduled Only
 
-The following checks run only on the nightly scheduled pipeline and are not part of release or PR builds. They either depend on dev-versioned packages being present on the dev feed (`devtest`) or are too broad to run on every manually queued build (`regression`, autorest).
+The following checks are not part of the default PR or release check sets. They either depend on dev-versioned packages being present on the dev feed (`devtest`) or are too broad to run on every manually queued build (`regression`, autorest).
 
 #### Dev Feed Test
 
 <a name="dev-feed-test"></a>
 
-The `devtest` check installs dependencies from the nightly dev feed instead of PyPI and runs the full test suite against them. Because it explicitly validates that the installed packages carry dev/alpha version numbers, it only makes sense to run when `SetDevVersion = true` — i.e., on the nightly scheduled pipeline where packages have been stamped and published to the dev feed.
+The `devtest` check installs dependencies from the nightly dev feed instead of PyPI and runs the full test suite against them. Because it explicitly validates that the installed packages carry dev/alpha version numbers, it only makes sense to run against packages that have been stamped with `SetDevVersion = true` and published to the dev feed. It is not currently included in the default CI check sets.
 
 Daily dev-build packages are available on the Azure DevOps feed:
 [`https://dev.azure.com/azure-sdk/public/_packaging?_a=feed&feed=azure-sdk-for-python`](https://dev.azure.com/azure-sdk/public/_packaging?_a=feed&feed=azure-sdk-for-python)
@@ -555,7 +558,7 @@ Regression tests run on the scheduled nightly pipeline by default. To trigger th
 To run locally (from the repo root):
 
 ```bash
-python scripts/devops_tasks/test_regression.py azure-* --service=<service-name>
+python scripts/devops_tasks/test_regression.py "azure-*" --service=<service-name> --whl-dir=<directory-with-prebuilt-wheels>
 ```
 
 #### Autorest Automation
@@ -597,13 +600,13 @@ The weekly pipeline also runs "next" variants of mypy, pylint, pyright, and sphi
 
 Results are posted as GitHub issues in the repository. These checks run with `continueOnError: true` and do not block PRs.
 
-To test a "next" check locally, use `--next`:
+To test a "next" check locally, use the `next-*` commands:
 
 ```bash
-azpysdk mypy . --next
-azpysdk pylint . --next
-azpysdk pyright . --next
-azpysdk sphinx . --next
+azpysdk next-mypy .
+azpysdk next-pylint .
+azpysdk next-pyright .
+azpysdk next-sphinx .
 ```
 
 See [`doc/analyze_check_versions.md`](https://github.com/Azure/azure-sdk-for-python/blob/main/doc/analyze_check_versions.md) for the currently pinned and upcoming versions.

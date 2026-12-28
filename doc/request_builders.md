@@ -3,6 +3,10 @@
 In this doc, we will be showing how to use our ***request builders*** to build ***http requests*** - or create raw ***http requests*** yourselves - and
 send these requests directly to the service using the ***send_request*** method.
 
+> **Note:** The public `rest` module of request builders described here is not part of current Azure SDK for Python libraries;
+> generated request builders are private. Create an `HttpRequest` yourself instead, as described in
+> [Using your Client's `send_request` Method](send_request.md). The `rest` examples below apply only to library versions that expose that module.
+
 Here's how to get started:
 
 ```python
@@ -218,7 +222,7 @@ try:
     response.raise_for_status()
     json_response = response.json()
     # Play with your response!
-except HttpResponseError:
+except HttpResponseError as e:
     print(str(e))
 ```
 
@@ -235,16 +239,16 @@ request = build_analyze_text_request(
     language="en",
 )
 
-with DefaultAzureCredential() as credential:
-    with ExampleClient(endpoint="https://example.org", credential=credential) as client:
+async with DefaultAzureCredential() as credential:
+    async with ExampleClient(endpoint="https://example.org", credential=credential) as client:
         response = await client.send_request(request)
 
         try:
             response.raise_for_status()
-            await response.load_body()
+            await response.read()
             json_response = response.json()
             # Play with your response!
-        except HttpResponseError:
+        except HttpResponseError as e:
             print(str(e))
 ```
 
@@ -296,7 +300,7 @@ You can file issues [here][issues] in our repo.
 [azure_core_http_response]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.html#azure.core.rest.HttpResponse
 [azure_core_async_http_response]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.html#azure.core.rest.AsyncHttpResponse
 [azure_core_raise_for_status]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.html#azure.core.rest.AsyncHttpResponse.raise_for_status
-[python_logging]: https://docs.python.org/3.5/library/logging.html
+[python_logging]: https://docs.python.org/3/library/logging.html
 [code_of_conduct]: https://opensource.microsoft.com/codeofconduct/
 [coc_faq]: https://opensource.microsoft.com/codeofconduct/faq/
 [coc_contact]: mailto:opencode@microsoft.com

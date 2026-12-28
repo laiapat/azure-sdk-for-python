@@ -38,9 +38,9 @@ generate_sdk --help
 
 If the automation is doing its job correctly, there is a pipeline called "update PR" that is supposed to update the package on the branch.
 
-If not, you can execute this command (replace the last part by your package name)
+If not, you can execute this command from the SDK repo root (replace the service directory and package name with yours)
 ```shell
-python -m packaging_tools --build-conf azure-mgmt-web
+python -m packaging_tools --build-conf -o sdk/appservice azure-mgmt-web
 ```
 
 If the file pyproject.toml didn't exist, now one is created with default values. Update this file and update the default values to the one from this service. Once it's done, restart the same script.
@@ -140,14 +140,14 @@ Usually the merged report is enough, but you might need to select individual cod
 
 You need to check the version in:
 ```
-/azure-mgmt-myservice/azure/mgmt/myservice/version.py
+/azure-mgmt-myservice/azure/mgmt/myservice/_version.py
 ```
 
 Python SDK _strictly_ follows [semver](https://semver.org/). A few notes:
 
 - First release should always use 1.0.0b1, unless asked explicitly by service team
 - If a version is 2.1.0:
-  - Next preview breaking is 2.2.0b1
+  - Next preview breaking is 3.0.0b1
   - Next stable breaking is 3.0.0
   - Next preview feature is 2.2.0b1
   - Next stable feature is 2.2.0

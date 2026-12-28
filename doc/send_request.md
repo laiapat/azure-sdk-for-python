@@ -11,7 +11,7 @@ Here's how to get started:
 >>> client = ExampleClient(endpoint="https://www.example.org/", credential=DefaultAzureCredential())
 >>> request = HttpRequest(method="GET", url="https://www.example.org")
 >>> request
-<HttpRequest [GET], url: "https://www.example.org">
+<HttpRequest [GET], url: 'https://www.example.org'>
 >>> response = client.send_request(request)
 >>> response
 <HttpResponse: 200 OK, Content-Type: text/plain>
@@ -129,7 +129,7 @@ try:
     json_response = response.json()
     # Play with your response!
     print(json_response["language"])
-except HttpResponseError:
+except HttpResponseError as e:
     print(str(e))
 ```
 
@@ -148,17 +148,17 @@ request = HttpRequest(
     params={"language": "en"}
 )
 
-with DefaultAzureCredential() as credential:
-    with ExampleClient(endpoint="https://example.org", credential=credential) as client:
-        response = await client.send_request(request)
+async with DefaultAzureCredential() as credential:
+    async with ExampleClient(endpoint="https://example.org", credential=credential) as client:
+        response = await client.send_request(request)  # returns an azure.core.rest.AsyncHttpResponse
 
         try:
             response.raise_for_status()
-            await response.load_body()
-            json_response = response.json()  # returns an azure.core.rest.AsyncHttpResponse
+            await response.read()
+            json_response = response.json()
             # Play with your response!
             print(json_response["language"])
-        except HttpResponseError:
+        except HttpResponseError as e:
             print(str(e))
 ```
 
@@ -210,7 +210,7 @@ You can file issues [here][issues] in our repo.
 [azure_core_http_response]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.html#azure.core.rest.HttpResponse
 [azure_core_async_http_response]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.html#azure.core.rest.AsyncHttpResponse
 [azure_core_raise_for_status]: https://azuresdkdocs.z19.web.core.windows.net/python/azure-core/latest/azure.core.html#azure.core.rest.AsyncHttpResponse.raise_for_status
-[python_logging]: https://docs.python.org/3.5/library/logging.html
+[python_logging]: https://docs.python.org/3/library/logging.html
 [code_of_conduct]: https://opensource.microsoft.com/codeofconduct/
 [coc_faq]: https://opensource.microsoft.com/codeofconduct/faq/
 [coc_contact]: mailto:opencode@microsoft.com

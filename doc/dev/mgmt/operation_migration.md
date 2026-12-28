@@ -31,7 +31,7 @@ from azure.mgmt.confluent import ConfluentManagementClient
 client = ConfluentManagementClient(...)
 
 # Pass query parameters positionally
-environments = client.organization_operations.list_environments(
+environments = client.organization.list_environments(
     "resource_group",
     "org_name", 
     10,        # Pass page_size as positional
@@ -47,7 +47,7 @@ from azure.mgmt.confluent import ConfluentManagementClient
 client = ConfluentManagementClient(...)
 
 # ❌ Raises TypeError
-environments = client.organization_operations.list_environments(
+environments = client.organization.list_environments(
     "resource_group",
     "org_name", 
     10,
@@ -55,7 +55,7 @@ environments = client.organization_operations.list_environments(
 )
 
 # ✅ Use these approaches instead
-environments = client.organization_operations.list_environments(
+environments = client.organization.list_environments(
     "resource_group",
     "org_name",
     page_size=10,         # Must be passed with a keyword
@@ -78,9 +78,9 @@ environments = client.organization_operations.list_environments(
 **Before**:
 
 ```python
-from azure.mgmt.containerservicefleet import ContainerServiceFleetManagementClient
+from azure.mgmt.containerservicefleet import ContainerServiceFleetMgmtClient
 
-client = ContainerServiceFleetManagementClient(...)
+client = ContainerServiceFleetMgmtClient(...)
 
 # Update the resource only if the latest etag matches the value provided in this header
 fleet = client.fleets.begin_create_or_update(
@@ -94,10 +94,10 @@ fleet = client.fleets.begin_create_or_update(
 **After**:
 
 ```python
-from azure.mgmt.containerservicefleet import ContainerServiceFleetManagementClient
+from azure.mgmt.containerservicefleet import ContainerServiceFleetMgmtClient
 from azure.core import MatchConditions
 
-client = ContainerServiceFleetManagementClient(...)
+client = ContainerServiceFleetMgmtClient(...)
 
 # Use enum to describe match condition
 fleet = client.fleets.begin_create_or_update(
